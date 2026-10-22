@@ -77,27 +77,46 @@ export class ProductionTypesService {
     return Promise.all(items.map(item => this.mapResponse(item, currentUserId)));
   }
 
-  async find_feed_item(id: number, next?: boolean, currentUserId?: number | null) {
+  async find_feed_item_query(id?: number, next?: boolean, currentUserId?: number | null) {
     let item: ProductionTypeEntity | null = null;
 
-    if (next) {
-      item = await this.productionRepo.findOne({
-        where: { status: 'published', production_id: MoreThan(id) },
-        order: { production_id: 'ASC' },
-        relations: { creator: true },
-      });
-      if (!item) {
+    // Случай 1: Переданы оба параметра или только next=true
+    if (id === undefined) {
+      if (next) {
+        // /feed?next=true -> берем первую опубликованную карточку
         item = await this.productionRepo.findOne({
           where: { status: 'published' },
           order: { production_id: 'ASC' },
           relations: { creator: true },
         });
+      } else {
+        // /feed без параметров -> ошибка (согласно требованию)
+        throw new BadRequestException();
       }
     } else {
-      item = await this.productionRepo.findOne({
-        where: { production_id: id, status: 'published' },
-        relations: { creator: true },
-      });
+      // Передан id
+      if (next) {
+        // /feed?id=n&next=true -> ищем следующую после id
+        item = await this.productionRepo.findOne({
+          where: { status: 'published', production_id: MoreThan(id) },
+          order: { production_id: 'ASC' },
+          relations: { creator: true },
+        });
+        // Если следующей нет (дошли до конца), возвращаем самую первую (цикличность)
+        if (!item) {
+          item = await this.productionRepo.findOne({
+            where: { status: 'published' },
+            order: { production_id: 'ASC' },
+            relations: { creator: true },
+          });
+        }
+      } else {
+        // /feed?id=n -> ищем конкретную карточку по id
+        item = await this.productionRepo.findOne({
+          where: { production_id: id, status: 'published' },
+          relations: { creator: true },
+        });
+      }
     }
 
     if (!item) throw new NotFoundException();

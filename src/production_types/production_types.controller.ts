@@ -44,17 +44,19 @@ export class ProductionTypesController {
     return this.productionTypesService.find_all_published(filters, currentUserId);
   }
 
-  @Get('feed/:id')
-  @ApiOperation({ summary: 'Получение записи ленты' })
-  async getFeedItem(
-    @Param('id', ParseIntPipe) id: number,
+  @Get('feed')
+  @ApiOperation({ summary: 'Получение ленты с поддержкой параметров id и next=true' })
+  async getFeed(
+    @Query('id') idStr?: string,
     @Query('next', new DefaultValuePipe(false), ParseBoolPipe) next?: boolean,
     @Req() req?: Request,
   ) {
     const currentUserId = req?.cookies?.sessionId 
       ? await this.productionTypesService.getUserIdBySession(req.cookies.sessionId) 
       : null;
-    return this.productionTypesService.find_feed_item(id, next, currentUserId);
+    
+    const id = idStr ? parseInt(idStr, 10) : undefined;
+    return this.productionTypesService.find_feed_item_query(id, next, currentUserId);
   }
 
   @Get('draft')
