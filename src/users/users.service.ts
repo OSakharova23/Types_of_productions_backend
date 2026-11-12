@@ -41,12 +41,11 @@ export class UsersService {
     if (!user) {
       throw new UnauthorizedException();
     }
-
     const sessionId = uuidv4();
     await this.sessionService.create(sessionId, user.user_id);
     return sessionId;
   }
-
+  
   async logout(sessionId?: string): Promise<void> {
     if (sessionId) {
       await this.sessionService.destroy(sessionId);

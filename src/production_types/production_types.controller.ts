@@ -24,7 +24,10 @@ import { UpdateProductionDto } from './dto/update-production.dto.js';
 import { LikeDto } from './dto/like.dto.js';
 import { SessionGuard } from '../auth/guards/session.guard.js';
 import type { Request } from 'express';
-import { ApiTags, ApiOperation, ApiCookieAuth } from '@nestjs/swagger';
+import { 
+  ApiTags, ApiOperation, ApiCookieAuth, ApiConsumes, ApiBody, 
+  ApiQuery, ApiOkResponse, ApiCreatedResponse 
+} from '@nestjs/swagger';
 import 'multer';
 
 @ApiTags('Production Types')
@@ -34,6 +37,9 @@ export class ProductionTypesController {
 
   @Get()
   @ApiOperation({ summary: 'Получение списка опубликованных типов производств с фильтрацией по норме выхода' })
+  @ApiQuery({ name: 'min_rate', required: false, type: Number })
+  @ApiQuery({ name: 'max_rate', required: false, type: Number })
+  @ApiOkResponse({ schema: { type: 'array', items: { type: 'object' } } }) // Возвращает массив
   async getList(
     @Query() filters: ProductionFiltersDto,
     @Req() req: Request,
@@ -46,6 +52,7 @@ export class ProductionTypesController {
 
   @Get('feed')
   @ApiOperation({ summary: 'Получение ленты с поддержкой параметров id и next=true' })
+  @ApiOkResponse({ schema: { type: 'object' } }) // Возвращает объект
   async getFeed(
     @Query('id') idStr?: string,
     @Query('next', new DefaultValuePipe(false), ParseBoolPipe) next?: boolean,
@@ -63,6 +70,7 @@ export class ProductionTypesController {
   @UseGuards(SessionGuard)
   @ApiCookieAuth('sessionId')
   @ApiOperation({ summary: 'Получение черновика текущего пользователя' })
+  @ApiOkResponse({ schema: { type: 'object' } }) // Возвращает объект
   async getDraft(@Req() req: Request & { user: { id: number } }) {
     return this.productionTypesService.find_draft(req.user.id);
   }
@@ -75,6 +83,19 @@ export class ProductionTypesController {
     { name: 'video', maxCount: 1 },
   ]))
   @ApiOperation({ summary: 'Создание черновика' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        craft_title: { type: 'string' },
+        image: { type: 'string', format: 'binary', nullable: true },
+        video: { type: 'string', format: 'binary', nullable: true },
+      },
+      required: ['craft_title'],
+    },
+  })
+  @ApiCreatedResponse({ schema: { type: 'object' } }) // Возвращает объект
   async createService(
     @Body() dto: CreateProductionDto,
     @UploadedFiles() files: { image?: Express.Multer.File[]; video?: Express.Multer.File[] },
@@ -88,13 +109,35 @@ export class ProductionTypesController {
   @Put(':id/publish')
   @UseGuards(SessionGuard)
   @ApiCookieAuth('sessionId')
+  @UseInterceptors(FileFieldsInterceptor([
+    { name: 'image', maxCount: 1 },
+    { name: 'video', maxCount: 1 },
+  ]))
   @ApiOperation({ summary: 'Публикация черновика и дозаполнение полей' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        craft_title: { type: 'string', nullable: true },
+        description: { type: 'string', nullable: true },
+        production_output_rate: { type: 'number', nullable: true },
+        defect_waste_quantity: { type: 'number', nullable: true },
+        image: { type: 'string', format: 'binary', nullable: true },
+        video: { type: 'string', format: 'binary', nullable: true },
+      },
+    },
+  })
+  @ApiOkResponse({ schema: { type: 'object' } })
   async publishService(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateProductionDto,
+    @UploadedFiles() files: { image?: Express.Multer.File[]; video?: Express.Multer.File[] },
     @Req() req: Request & { user: { id: number } },
   ) {
-    return this.productionTypesService.publish_draft(id, req.user.id, dto);
+    const image = files?.image ? files.image[0] : undefined;
+    const video = files?.video ? files.video[0] : undefined;
+    return this.productionTypesService.publish_draft(id, req.user.id, dto, image, video);
   }
 
   @Delete(':id')

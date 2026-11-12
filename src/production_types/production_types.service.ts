@@ -174,7 +174,13 @@ export class ProductionTypesService {
     return this.mapResponse(saved, currentUserId);
   }
 
-  async publish_draft(id: number, currentUserId: number, dto: UpdateProductionDto) {
+  async publish_draft(
+    id: number, 
+    currentUserId: number, 
+    dto: UpdateProductionDto,
+    image?: Express.Multer.File,
+    video?: Express.Multer.File
+  ) {
     const draft = await this.productionRepo.findOne({
       where: { production_id: id, status: 'draft', creator_id: currentUserId },
       relations: { creator: true },
@@ -189,8 +195,18 @@ export class ProductionTypesService {
     draft.status = 'published';
     draft.formed_at = new Date();
 
-    await this.productionRepo.save(draft);
-    return this.mapResponse(draft, currentUserId);
+    let saved = await this.productionRepo.save(draft);
+
+    // Если на этапе публикации передали новые файлы — сохраняем их
+    if (image) {
+      saved.image_key = await this.minioService.uploadMedia(image.buffer, image.originalname, saved.production_id, 'image');
+    }
+    if (video) {
+      saved.video_key = await this.minioService.uploadMedia(video.buffer, video.originalname, saved.production_id, 'video');
+    }
+
+    saved = await this.productionRepo.save(saved);
+    return this.mapResponse(saved, currentUserId);
   }
 
   async softDeleteBySql(id: number, currentUserId: number): Promise<void> {
