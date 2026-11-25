@@ -62,14 +62,16 @@ export class ProductionTypesService {
   }
 
   async find_all_published(filters: ProductionFiltersDto, currentUserId: number | null) {
-    const min = filters.min_rate ?? 0;
-    const max = filters.max_rate ?? 200;
+    const where: any = { status: 'published' };
+
+    if (filters.min_rate !== undefined || filters.max_rate !== undefined) {
+      const min = filters.min_rate ?? 0;
+      const max = filters.max_rate ?? Number.MAX_SAFE_INTEGER;
+      where.production_output_rate = Between(Math.min(min, max), Math.max(min, max));
+    }
 
     const items = await this.productionRepo.find({
-      where: {
-        status: 'published',
-        production_output_rate: Between(Math.min(min, max), Math.max(min, max)),
-      },
+      where,
       order: { production_id: 'ASC' },
       relations: { creator: true },
     });

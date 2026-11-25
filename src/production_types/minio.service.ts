@@ -50,7 +50,17 @@ export class MinioSimpleService {
   async getSignedUrl(fileName: string | null): Promise<string | null> {
     if (!fileName) return null;
     try {
-      return await this.minioClient.presignedGetObject(this.bucketName, fileName, 7 * 24 * 60 * 60);
+      const signedUrl = await this.minioClient.presignedGetObject(
+        this.bucketName,
+        fileName,
+        7 * 24 * 60 * 60,
+      );
+      const frontendOrigin =
+        this.configService.get<string>('FRONTEND_URL') || 'http://localhost:5173';
+      const minioPublicOrigin =
+        this.configService.get<string>('MINIO_PUBLIC_ORIGIN') || 'http://localhost:9000';
+
+      return signedUrl.replace(minioPublicOrigin, frontendOrigin);
     } catch {
       return null;
     }
