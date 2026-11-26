@@ -55,12 +55,8 @@ export class MinioSimpleService {
         fileName,
         7 * 24 * 60 * 60,
       );
-      const frontendOrigin =
-        this.configService.get<string>('FRONTEND_URL') || 'http://localhost:5173';
-      const minioPublicOrigin =
-        this.configService.get<string>('MINIO_PUBLIC_ORIGIN') || 'http://localhost:9000';
-
-      return signedUrl.replace(minioPublicOrigin, frontendOrigin);
+      const parsed = new URL(signedUrl);
+      return `${parsed.pathname}${parsed.search}`;
     } catch {
       return null;
     }
